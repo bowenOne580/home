@@ -331,7 +331,7 @@ ros2 launch cyberdog_visual cyberdog_visual.launch.py
 Gazebo launch 默认 paused:=true，如果画面加载后机器人不动，需要在 Gazebo GUI 中取消暂停。
 
 ### 一键启动方式
-当前项目提供一键脚本，WSL2 + WSLg 下实测可打开三个窗口并启动 Gazebo、RViz/visual 和 control：
+当前项目提供一键脚本，WSL2 + WSLg 下实测可打开三个终端并启动 Gazebo server、RViz/visual 和 control：
 
 ```bash
 cd /home/cyberdog_sim
@@ -339,6 +339,27 @@ source /opt/ros/galactic/setup.bash
 source install/setup.bash
 python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
 ```
+在 fast 分支，一键脚本默认不打开 Gazebo GUI，只启动 gzserver。这是因为 WSLg 下 Gazebo Classic 的 gzclient 可能出现画面仍在刷新、但鼠标输入几乎无法响应的卡顿；关闭 gzclient 后，RViz 和控制进程通常会恢复流畅。默认 headless 模式下仿真不会暂停。
+
+如果确实需要打开 Gazebo GUI，可显式启用：
+
+```bash
+CYBERDOG_GAZEBO_GUI=1 python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
+
+GUI 模式默认 paused:=true，需要在 Gazebo GUI 中取消暂停；也可以手动指定：
+
+```bash
+CYBERDOG_GAZEBO_GUI=1 CYBERDOG_GAZEBO_PAUSED=false \
+  python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
+
+可用 CYBERDOG_GAZEBO_WORLD 切换 world，默认是 race：
+
+```bash
+CYBERDOG_GAZEBO_WORLD=simple python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
+
 该脚本依赖 gnome-terminal 和 dbus-x11。修正后的脚本会：
 
 - 自动定位 /home/cyberdog_sim，不再依赖调用命令时的相对路径。
@@ -452,6 +473,27 @@ rviz2
 gazebo
 ```
 Windows 11 WSLg 下通常不需要设置 DISPLAY。外部 X Server 下确认 Windows 防火墙允许 X Server 访问，并确认 DISPLAY 指向 Windows 主机 IP。
+
+### Gazebo GUI 鼠标输入很卡
+如果 Gazebo 画面仍在显示 FPS 或状态更新，但鼠标拖拽、缩放、菜单点击几乎无响应，同时关闭 Gazebo GUI 后 RViz 和其他进程恢复流畅，通常是 WSLg + Gazebo Classic gzclient 的图形客户端卡顿，而不是仿真服务端或控制器停住。
+
+在 fast 分支的一键脚本中，默认已经改为 headless Gazebo，只启动 gzserver：
+
+```bash
+python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
+
+如果手动启动，也可以使用：
+
+```bash
+ros2 launch cyberdog_gazebo race_gazebo.launch.py headless:=true gui:=false paused:=false
+```
+
+需要 Gazebo GUI 时再显式打开：
+
+```bash
+CYBERDOG_GAZEBO_GUI=1 python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
 
 ### launchsim.py 没有打开多个窗口
 安装 gnome-terminal：

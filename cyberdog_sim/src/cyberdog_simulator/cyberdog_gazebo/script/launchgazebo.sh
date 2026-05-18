@@ -12,5 +12,25 @@ if ! pgrep -x gzserver >/dev/null; then
   rm -f /dev/shm/development-simulator /dev/shm/sem.robot2sim /dev/shm/sem.sim2robot
 fi
 
-# ros2 launch cyberdog_gazebo gazebo.launch.py
-python3 src/cyberdog_simulator/cyberdog_gazebo/script/gazebolauncher.py ros2 launch cyberdog_gazebo race_gazebo.launch.py
+GAZEBO_WORLD="${CYBERDOG_GAZEBO_WORLD:-race}"
+GAZEBO_GUI="${CYBERDOG_GAZEBO_GUI:-0}"
+
+case "${GAZEBO_GUI,,}" in
+1|true|yes|on)
+  GAZEBO_HEADLESS=false
+  GAZEBO_GUI_ARG=true
+  GAZEBO_PAUSED="${CYBERDOG_GAZEBO_PAUSED:-true}"
+  ;;
+*)
+  GAZEBO_HEADLESS=true
+  GAZEBO_GUI_ARG=false
+  GAZEBO_PAUSED="${CYBERDOG_GAZEBO_PAUSED:-false}"
+  ;;
+esac
+
+python3 src/cyberdog_simulator/cyberdog_gazebo/script/gazebolauncher.py \
+  ros2 launch cyberdog_gazebo race_gazebo.launch.py \
+  wname:="${GAZEBO_WORLD}" \
+  headless:="${GAZEBO_HEADLESS}" \
+  gui:="${GAZEBO_GUI_ARG}" \
+  paused:="${GAZEBO_PAUSED}"
