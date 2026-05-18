@@ -83,6 +83,7 @@ namespace cyberdog
      * @param msg  : the joint states message
      */
     void HandleJointMessage(const lcm::ReceiveBuffer *rbuf, const std::string &chan, const leg_control_data_lcmt *msg);
+    void HandleAvailableLcm(lcm::LCM &lcm);
     void PublishInitialOdomTransform();
     void PublishInitialJointState();
 

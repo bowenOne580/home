@@ -103,12 +103,12 @@ namespace cyberdog
 			PublishInitialJointState();
 		}
 		if(use_state_estimator_){
-			odom_lcm_.handle();
+			HandleAvailableLcm(odom_lcm_);
 		}
 		else{
-			odom_global_lcm_.handle();
+			HandleAvailableLcm(odom_global_lcm_);
 		}
-		joint_lcm_.handle();
+		HandleAvailableLcm(joint_lcm_);
 	}
 
 	void CyberDogVisual::HandleOdomMessage(const lcm::ReceiveBuffer *rbuf, const std::string &chan, const state_estimator_lcmt *msg)
@@ -202,6 +202,15 @@ namespace cyberdog
 		received_joint_state_ = true;
 	}
 
+	void CyberDogVisual::HandleAvailableLcm(lcm::LCM &lcm)
+	{
+		for (int i = 0; i < 8; i++) {
+			if (lcm.handleTimeout(0) <= 0) {
+				break;
+			}
+		}
+	}
+
 	void CyberDogVisual::PublishInitialOdomTransform()
 	{
 		geometry_msgs::msg::TransformStamped transform;
@@ -232,6 +241,9 @@ namespace cyberdog
 	void CyberDogVisual::ReadParameters()
 	{
 		publish_frequency_ = get_parameter("publish_frequency").as_double();
+		if (publish_frequency_ <= 0.0) {
+			publish_frequency_ = 60.0;
+		}
 		joint_state_topic_ = get_parameter("joint_state_topic").as_string();
 	}
 
