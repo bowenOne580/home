@@ -134,6 +134,21 @@ append_once() {
   grep -Fqx "$line" "$file" || printf '%s\n' "$line" >> "$file"
 }
 
+source_with_nounset_disabled() {
+  set +u
+  # shellcheck disable=SC1090
+  source "$1"
+  set -u
+}
+
+source_ros() {
+  source_with_nounset_disabled /opt/ros/galactic/setup.bash
+}
+
+source_workspace() {
+  source_with_nounset_disabled "$WORKSPACE/install/setup.bash"
+}
+
 require_normal_user() {
   [[ "${EUID}" -ne 0 ]] || die "请用普通用户运行脚本，不要使用 sudo 直接运行。脚本内部会在需要时调用 sudo。"
   command -v sudo >/dev/null 2>&1 || die "缺少 sudo，请先安装 sudo 或切换到有 sudo 权限的普通用户。"
@@ -255,7 +270,7 @@ prepare_workspace() {
 
 build_workspace() {
   cd "$WORKSPACE"
-  source /opt/ros/galactic/setup.bash
+  source_ros
 
   if [[ "$CLEAN_BUILD" -eq 1 ]]; then
     info "清理旧的 build/install/log。"
@@ -275,8 +290,8 @@ check_command() {
 
 verify_installation() {
   cd "$WORKSPACE"
-  source /opt/ros/galactic/setup.bash
-  source install/setup.bash
+  source_ros
+  source_workspace
 
   run gazebo --version
   run gzserver --version
@@ -395,8 +410,8 @@ run_gazebo_control_smoke() {
 
 verify_runtime_steps() {
   cd "$WORKSPACE"
-  source /opt/ros/galactic/setup.bash
-  source install/setup.bash
+  source_ros
+  source_workspace
 
   local gazebo_launch="gazebo.launch.py"
   if [[ -f "$WORKSPACE/src/cyberdog_simulator/cyberdog_gazebo/launch/race_gazebo.launch.py" ]]; then
@@ -494,7 +509,7 @@ main() {
   fi
 
   next_step "初始化 rosdep 并写入 shell 环境"
-  source /opt/ros/galactic/setup.bash
+  source_ros
   ensure_rosdep
   append_once "source /opt/ros/galactic/setup.bash" "$HOME/.bashrc"
   append_once "export ROS_LOCALHOST_ONLY=0" "$HOME/.bashrc"
