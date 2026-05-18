@@ -23,6 +23,48 @@
 - 当前 `/home/cyberdog_sim/src` 中有未提交的本地改动和新增赛道资源。如果要复现 Docker 镜像里的完整效果，应该从 Docker 中复制当前工作区；只从 GitHub 重新 clone 会缺少这些本地文件。
 - `cyberdog_ws` 更像实机/系统侧工作区，不是运行 Gazebo 仿真的必要条件。仿真主路径是 `/home/cyberdog_sim`、LCM、Eigen、ROS2 和 Gazebo。
 
+## 自动构建和验收脚本
+
+仓库中提供了一个自动脚本，可在干净的 Ubuntu 20.04 WSL2 + WSLg 环境中执行本文步骤 2-9，并自动验证步骤 10-12 中可以非交互判定的部分：
+
+```bash
+cd /home/cyberdog_sim
+scripts/setup_wsl2_ubuntu20.sh --clean-build
+```
+
+脚本会实时输出 `[01/12]` 到 `[12/12]` 的当前进度，并把完整日志写入 `~/cyberdog_wsl2_setup_*.log`。构建完成会输出 `构建完成`，构建产物验收正常会输出 `构建验收正常`，最终测试通过会输出：
+
+```text
+[SUCCESS] Cyberdog WSL2 Ubuntu 20.04 环境构建完成，测试正常。
+```
+
+如果目标是复现当前 Docker 镜像中的完整本地工作区，先按步骤 8 打包并复制 `cyberdog_home.tgz` 到 WSL，再运行：
+
+```bash
+cd /home/cyberdog_sim
+scripts/setup_wsl2_ubuntu20.sh \
+  --workspace-archive /mnt/c/path/to/cyberdog_home.tgz \
+  --clean-build
+```
+
+如果 WSL 内存较小，可以降低构建并发：
+
+```bash
+scripts/setup_wsl2_ubuntu20.sh --clean-build --jobs 4
+```
+
+默认验收会启动 headless Gazebo，等待 `/dev/shm/development-simulator` 就绪，再启动控制器做短时冒烟测试；如果检测到 `DISPLAY`，还会启动 RViz 可视化和 LCM replay 可视化做短时冒烟测试；随后检查 launch 参数、LCM log 回放类型生成和 WSL2 multicast 路由。Gazebo GUI 冒烟测试默认不跑，如需同时测试 Gazebo 图形窗口，可加：
+
+```bash
+scripts/setup_wsl2_ubuntu20.sh --with-gui-smoke
+```
+
+如果只想完成安装构建，不想启动运行冒烟测试：
+
+```bash
+scripts/setup_wsl2_ubuntu20.sh --no-runtime-smoke
+```
+
 ## 2. WSL2 和图形界面准备
 
 在 Windows 上安装 Ubuntu 20.04 WSL2：
