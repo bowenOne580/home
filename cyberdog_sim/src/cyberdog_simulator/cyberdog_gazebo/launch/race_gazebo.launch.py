@@ -64,7 +64,10 @@ def launch_setup(context, *args, **kwargs):
         PythonLaunchDescriptionSource(os.path.join(
             pkg_gazebo_ros, 'launch', 'gzclient.launch.py')),
         condition=IfCondition(PythonExpression(
-            [LaunchConfiguration('use_simulator'), ' and not ', LaunchConfiguration('headless')]))
+            ["'", LaunchConfiguration('use_simulator'),
+             "'.lower() in ('true', '1') and '",
+             LaunchConfiguration('headless'),
+             "'.lower() not in ('true', '1')"]))
     )
 
     return [

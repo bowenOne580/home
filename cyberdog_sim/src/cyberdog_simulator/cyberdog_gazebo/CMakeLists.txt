@@ -81,6 +81,8 @@ install(
   DIRECTORY
   launch
   world
+  model
+  media
   DESTINATION share/${PROJECT_NAME}
 )
 

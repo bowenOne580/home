@@ -43,7 +43,7 @@ uname -m
 
 Gazebo 和 RViz 需要图形界面：
 
-- Windows 11 推荐使用 WSLg，通常不需要手动设置 `DISPLAY`。
+- Windows 11 推荐使用 WSLg，通常不需要手动设置 `DISPLAY`。进入 WSL 后可用 `echo $DISPLAY` 验证，常见输出为 `:0`。
 - Windows 10 或没有 WSLg 时，需要安装并启动 VcXsrv/X410 等 X Server，然后在 WSL 中设置 `DISPLAY`。
 
 如果使用外部 X Server，可在 `~/.bashrc` 中加入：
@@ -84,7 +84,8 @@ sudo apt update
 
 说明：
 
-- `gnome-terminal` 是因为项目的一键脚本 `launchsim.py` 会打开多个 `gnome-terminal` 窗口。
+- `gnome-terminal` 是因为项目的一键脚本 `launchsim.py` 会打开 Gazebo、RViz/visual、control 三个 `gnome-terminal` 窗口。
+- `dbus-x11` 提供 `dbus-launch`，用于 WSLg 中 `gnome-terminal` 没有可用 D-Bus session 时的兜底。
 - 如果不想安装 `gnome-terminal`，可以跳过一键脚本，按本文后面的“三终端启动方式”运行。
 - 当前 Docker 镜像里还装了 `xfce4` 和 `xorg`。在 WSLg 下通常不需要完整桌面环境。
 
@@ -311,6 +312,18 @@ ldd install/lib/liblegged_plugin.so | grep 'not found' || true
 
 `ldd` 不应出现 `not found`。
 
+如果修改了 `cyberdog_gazebo` 的 launch、script、world、model 或 media 资源，需要至少重新安装该包：
+
+```bash
+cd /home/cyberdog_sim
+source /opt/ros/galactic/setup.bash
+colcon build \
+  --merge-install \
+  --symlink-install \
+  --packages-select cyberdog_gazebo \
+  --parallel-workers 2
+```
+
 ## 10. 启动仿真
 
 所有命令都应在 `/home/cyberdog_sim` 下运行，并先 source ROS 和工作区环境：
@@ -359,7 +372,7 @@ Gazebo launch 默认 `paused:=true`，如果画面加载后机器人不动，需
 
 ### 一键启动方式
 
-当前项目提供一键脚本：
+当前项目提供一键脚本，WSL2 + WSLg 下实测可打开三个窗口并启动 Gazebo、RViz/visual 和 control：
 
 ```bash
 cd /home/cyberdog_sim
@@ -368,7 +381,20 @@ source install/setup.bash
 python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
 ```
 
-该脚本依赖 `gnome-terminal`。如果在 WSL 中没有弹出终端窗口，改用上面的三终端启动方式。
+该脚本依赖 `gnome-terminal` 和 `dbus-x11`。修正后的脚本会：
+
+- 自动定位 `/home/cyberdog_sim`，不再依赖调用命令时的相对路径。
+- 使用 `gnome-terminal -- bash -lc ...`，不再使用已废弃的 `gnome-terminal -e`。
+- 如果遇到 `Error constructing proxy for org.gnome.Terminal`，会尝试用 `dbus-launch` 补一个 D-Bus session 后重试。
+
+如果仍没有弹出终端窗口，可手动初始化一次 D-Bus 后再运行：
+
+```bash
+eval "$(dbus-launch --sh-syntax)"
+python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
+
+如果要排错，优先改用上面的三终端启动方式。
 
 ## 11. LCM log 回放
 
@@ -496,7 +522,34 @@ Windows 11 WSLg 下通常不需要设置 `DISPLAY`。外部 X Server 下确认 W
 sudo apt install -y gnome-terminal dbus-x11
 ```
 
+WSLg 下如果出现：
+
+```text
+Error constructing proxy for org.gnome.Terminal
+```
+
+说明当前 shell 没有可用的 D-Bus session。当前脚本会自动尝试 `dbus-launch` 兜底；如果使用的是旧脚本，可手动执行：
+
+```bash
+eval "$(dbus-launch --sh-syntax)"
+python3 src/cyberdog_simulator/cyberdog_gazebo/script/launchsim.py
+```
+
 如果仍异常，直接使用三终端启动方式。
+
+### `race.world` 能找到但赛道 mesh 或材质缺失
+
+当前 race world 依赖 `cyberdog_gazebo/model` 和 `cyberdog_gazebo/media`。如果 `install/share/cyberdog_gazebo/` 下没有这两个目录，重新构建安装 `cyberdog_gazebo`：
+
+```bash
+cd /home/cyberdog_sim
+source /opt/ros/galactic/setup.bash
+colcon build \
+  --merge-install \
+  --symlink-install \
+  --packages-select cyberdog_gazebo \
+  --parallel-workers 2
+```
 
 ## 14. 推荐的日常 shell 环境
 
