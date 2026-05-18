@@ -15,29 +15,33 @@
 # limitations under the License.
 
 import os
-import sys
 
 import launch
-import subprocess
-import launch_ros.actions
-from ament_index_python.packages import get_package_prefix
 from ament_index_python.packages import get_package_share_directory
-# from ament_index_python.packages import get_package_library_directory
+
 
 def generate_launch_description():
-    # Get the launch directory
     library_dir = get_package_share_directory('cyberdog_locomotion')
     cmd_path = os.path.join(library_dir, "../../lib/cyberdog_locomotion")
+    open_cmd = (
+        "echo 'Waiting for Gazebo shared memory...' && "
+        "for i in $(seq 1 120); do "
+        "  if pgrep -x gzserver >/dev/null && [ -e /dev/shm/development-simulator ]; then break; fi; "
+        "  sleep 0.5; "
+        "done; "
+        "if ! pgrep -x gzserver >/dev/null || [ ! -e /dev/shm/development-simulator ]; then "
+        "  echo 'Timed out waiting for gzserver and /dev/shm/development-simulator. Is Gazebo running and has the robot spawned?' >&2; "
+        "  exit 1; "
+        "fi; "
+        "cd " + cmd_path + " && ./cyberdog_control m s"
+    )
 
-    # cd 
-    # open_cmd = os.path.join("cd ", cmd_path)
-    open_cmd = "cd " + cmd_path + " && ./cyberdog_control m s"
-    print(open_cmd)
-
-    os.system(open_cmd)
-
-    ld = launch.LaunchDescription()
-    return ld
+    return launch.LaunchDescription([
+        launch.actions.ExecuteProcess(
+            cmd=['bash', '-lc', open_cmd],
+            output='screen'
+        )
+    ])
 
 if __name__ == '__main__':
     generate_launch_description()

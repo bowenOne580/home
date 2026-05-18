@@ -14,6 +14,8 @@
 
 #include "cyberdog_visual/cyberdog_visual.hpp"
 
+#include <chrono>
+
 using namespace std;
 using namespace urdf;
 
@@ -42,7 +44,7 @@ typedef map<string, JointPtr > URDFJointMap;
 namespace cyberdog
 {
 	CyberDogVisual::CyberDogVisual():Node("CyberDogVisual"),odom_lcm_("udpm://239.255.76.67:7669?ttl=255"),odom_global_lcm_("udpm://239.255.76.67:7667?ttl=255"),
-	joint_lcm_("udpm://239.255.76.67:7667?ttl=255")
+	joint_lcm_("udpm://239.255.76.67:7667?ttl=255"), received_odom_(false), received_joint_state_(false)
 	{
 		param_double("publish_frequency", publish_frequency_, 0.0);
 		param_string("joint_state_topic", joint_state_topic_, "");
@@ -80,9 +82,10 @@ namespace cyberdog
 
 		joint_lcm_.subscribe("leg_control_data", &CyberDogVisual::HandleJointMessage, this);
 		
-		tf2::Duration check_period = tf2::durationFromSec(1/publish_frequency_);
-		update_timer_ = rclcpp::create_timer(
-          this, this->get_clock(), check_period, std::bind(&CyberDogVisual::UpdateTimerCallback, this));
+		auto check_period = std::chrono::duration_cast<std::chrono::nanoseconds>(
+			std::chrono::duration<double>(1.0 / publish_frequency_));
+		update_timer_ = this->create_wall_timer(
+			check_period, std::bind(&CyberDogVisual::UpdateTimerCallback, this));
 		RCLCPP_INFO(this->get_logger(), "Legged visual started.");
 	}
 
@@ -93,6 +96,12 @@ namespace cyberdog
 	//publishes output in given fixed rate
 	void CyberDogVisual::UpdateTimerCallback()
 	{
+		if (!received_odom_) {
+			PublishInitialOdomTransform();
+		}
+		if (!received_joint_state_) {
+			PublishInitialJointState();
+		}
 		if(use_state_estimator_){
 			odom_lcm_.handle();
 		}
@@ -130,6 +139,7 @@ namespace cyberdog
 		transform.child_frame_id = root_link_;
 		//br_.sendTransform(tf::StampedTransform(transform, ros::Time::now(), "odom", root_link_));
 		br_->sendTransform(transform);
+		received_odom_ = true;
 	}
 
 	void CyberDogVisual::HandleGlobalOdomMessage(const lcm::ReceiveBuffer *rbuf, const std::string &chan, const localization_lcmt *msg){
@@ -164,6 +174,7 @@ namespace cyberdog
 		transform.child_frame_id = root_link_;
 		//br_.sendTransform(tf::StampedTransform(transform, ros::Time::now(), "odom", root_link_));
 		br_->sendTransform(transform);
+		received_odom_ = true;
 	}
 
 	void CyberDogVisual::HandleJointMessage(const lcm::ReceiveBuffer *rbuf, const std::string &chan, const leg_control_data_lcmt *msg)
@@ -186,6 +197,34 @@ namespace cyberdog
 				js_.effort[3 * i + 0] = msg->tau_est[3*leg_map[i]+0];
 				js_.effort[3 * i + 1] = -msg->tau_est[3*leg_map[i]+1];
 				js_.effort[3 * i + 2] = -msg->tau_est[3*leg_map[i]+2];
+		}
+		js_pub_->publish(js_);
+		received_joint_state_ = true;
+	}
+
+	void CyberDogVisual::PublishInitialOdomTransform()
+	{
+		geometry_msgs::msg::TransformStamped transform;
+		transform.header.stamp = this->get_clock()->now();
+		transform.header.frame_id = "vodom";
+		transform.child_frame_id = root_link_;
+		transform.transform.translation.x = 0.0;
+		transform.transform.translation.y = 0.0;
+		transform.transform.translation.z = 0.0;
+		transform.transform.rotation.x = 0.0;
+		transform.transform.rotation.y = 0.0;
+		transform.transform.rotation.z = 0.0;
+		transform.transform.rotation.w = 1.0;
+		br_->sendTransform(transform);
+	}
+
+	void CyberDogVisual::PublishInitialJointState()
+	{
+		js_.header.stamp = this->get_clock()->now();
+		for (uint i = 0; i < js_.name.size(); i++) {
+			js_.position[i] = 0.0;
+			js_.velocity[i] = 0.0;
+			js_.effort[i] = 0.0;
 		}
 		js_pub_->publish(js_);
 	}
