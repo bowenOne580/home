@@ -47,10 +47,39 @@ scripts/setup_wsl2_ubuntu20.sh \
   --clean-build
 ```
 
+如果运行脚本的当前目录下已经有 `cyberdog_home.tgz`，可以省略 `--workspace-archive`，脚本会自动检测并优先使用该归档：
+
+```bash
+cd /home/cyberdog_sim
+scripts/setup_wsl2_ubuntu20.sh --clean-build
+```
+
+该归档如果包含 `/home/lcm`，第 8 步会优先复用其中的 LCM 源码目录，但仍会检查并安装 LCM 到 `/usr/local`，因为构建和运行依赖的是 `/usr/local/lib/lcm/cmake/lcmConfig.cmake`、`/usr/local/share/java/lcm.jar`、`lcm-spy`、`lcm-logplayer-gui` 等安装产物。只要这些产物不完整，脚本就会重新构建 LCM。`/home/eigen-git-mirror` 只是保留源码目录；当前项目实际使用 Ubuntu 20.04 的 `libeigen3-dev` 3.3.7，所以第 7 步仍会安装并验证系统 Eigen 包。
+
+脚本从 `cyberdog_home.tgz` 解包工作区时也会避免覆盖正在运行的 `/home/cyberdog_sim`：如果已经检测到完整的 `/home/cyberdog_sim/src/cyberdog_simulator` 和 `/home/cyberdog_sim/src/cyberdog_locomotion`，第 9 步会跳过 `cyberdog_sim` 解包，只做布局检查和后续构建。
+
 如果 WSL 内存较小，可以降低构建并发：
 
 ```bash
 scripts/setup_wsl2_ubuntu20.sh --clean-build --jobs 4
+```
+
+如果中途失败或被手动中断，可从失败步骤继续。例如停在 `[08/12]` 时：
+
+```bash
+scripts/setup_wsl2_ubuntu20.sh --from-step 8
+```
+
+也可以使用同义参数：
+
+```bash
+scripts/setup_wsl2_ubuntu20.sh --resume-from 8
+```
+
+如果曾遇到 `src/src/cyberdog_*` 导致 colcon 报 `Duplicate package names not supported`，新脚本会在第 9 步和第 10 步自动修正这个误导入目录；可直接从构建步骤继续：
+
+```bash
+scripts/setup_wsl2_ubuntu20.sh --from-step 10
 ```
 
 默认验收会启动 headless Gazebo，等待 `/dev/shm/development-simulator` 就绪，再启动控制器做短时冒烟测试；如果检测到 `DISPLAY`，还会启动 RViz 可视化和 LCM replay 可视化做短时冒烟测试；随后检查 launch 参数、LCM log 回放类型生成和 WSL2 multicast 路由。Gazebo GUI 冒烟测试默认不跑，如需同时测试 Gazebo 图形窗口，可加：
