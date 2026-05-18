@@ -14,6 +14,8 @@
 
 #include "cyberdog_visual/cyberdog_visual.hpp"
 
+#include <chrono>
+
 using namespace std;
 using namespace urdf;
 
@@ -80,9 +82,10 @@ namespace cyberdog
 
 		joint_lcm_.subscribe("leg_control_data", &CyberDogVisual::HandleJointMessage, this);
 		
-		tf2::Duration check_period = tf2::durationFromSec(1/publish_frequency_);
-		update_timer_ = rclcpp::create_timer(
-          this, this->get_clock(), check_period, std::bind(&CyberDogVisual::UpdateTimerCallback, this));
+		auto check_period = std::chrono::duration_cast<std::chrono::nanoseconds>(
+			std::chrono::duration<double>(1.0 / publish_frequency_));
+		update_timer_ = this->create_wall_timer(
+			check_period, std::bind(&CyberDogVisual::UpdateTimerCallback, this));
 		RCLCPP_INFO(this->get_logger(), "Legged visual started.");
 	}
 
@@ -100,12 +103,12 @@ namespace cyberdog
 			PublishInitialJointState();
 		}
 		if(use_state_estimator_){
-			odom_lcm_.handle();
+			HandleAvailableLcm(odom_lcm_);
 		}
 		else{
-			odom_global_lcm_.handle();
+			HandleAvailableLcm(odom_global_lcm_);
 		}
-		joint_lcm_.handle();
+		HandleAvailableLcm(joint_lcm_);
 	}
 
 	void CyberDogVisual::HandleOdomMessage(const lcm::ReceiveBuffer *rbuf, const std::string &chan, const state_estimator_lcmt *msg)
@@ -199,6 +202,15 @@ namespace cyberdog
 		received_joint_state_ = true;
 	}
 
+	void CyberDogVisual::HandleAvailableLcm(lcm::LCM &lcm)
+	{
+		for (int i = 0; i < 8; i++) {
+			if (lcm.handleTimeout(0) <= 0) {
+				break;
+			}
+		}
+	}
+
 	void CyberDogVisual::PublishInitialOdomTransform()
 	{
 		geometry_msgs::msg::TransformStamped transform;
@@ -229,6 +241,9 @@ namespace cyberdog
 	void CyberDogVisual::ReadParameters()
 	{
 		publish_frequency_ = get_parameter("publish_frequency").as_double();
+		if (publish_frequency_ <= 0.0) {
+			publish_frequency_ = 60.0;
+		}
 		joint_state_topic_ = get_parameter("joint_state_topic").as_string();
 	}
 
