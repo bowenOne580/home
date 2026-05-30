@@ -29,7 +29,7 @@ case "${GAZEBO_GUI,,}" in
 esac
 
 python3 src/cyberdog_simulator/cyberdog_gazebo/script/gazebolauncher.py \
-  ros2 launch cyberdog_gazebo race_gazebo.launch.py \
+  ros2 launch cyberdog_gazebo race_gazebo.launch.py use_lidar:=true \
   wname:="${GAZEBO_WORLD}" \
   headless:="${GAZEBO_HEADLESS}" \
   gui:="${GAZEBO_GUI_ARG}" \
